@@ -114,7 +114,6 @@ name=$name
 version=$version
 build=$stamp
 flavor=$flavor
-built_on=$env:COMPUTERNAME
 "@ | Set-Content -Encoding UTF8 (Join-Path $pkg 'build-info.txt')
 $bad = Get-ChildItem $pkg -Recurse -File -Include *.bat, *.ps1, *.py
 if ($bad) { throw "Scripts in the ready package: $($bad.FullName -join ', ')" }
