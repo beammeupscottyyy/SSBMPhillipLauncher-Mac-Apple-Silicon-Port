@@ -1,2 +1,5 @@
 # slippi-ai (vladfi1, MIT), pinned: the bots, model downloads and libmelee.
-slippi-ai[onnx,gui] @ git+https://github.com/vladfi1/slippi-ai@5ada33e90c6c87fe83a1fb2d1a8105a96fd7b05b
+# The winml extra is what vladfi1's own Windows release uses: models run on
+# NVIDIA RTX GPUs through Windows ML (TensorRT-RTX) on Windows 11 24H2+, and
+# on the CPU everywhere else. (A zip URL, so no git install is needed.)
+slippi-ai[winml,gui] @ https://github.com/vladfi1/slippi-ai/archive/5ada33e90c6c87fe83a1fb2d1a8105a96fd7b05b.zip

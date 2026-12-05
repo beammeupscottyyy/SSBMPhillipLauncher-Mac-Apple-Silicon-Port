@@ -1,0 +1,3 @@
+# NVIDIA CUDA setup (Install CUDA support.bat), in its own .venv-cuda: onnxruntime-gpu
+# conflicts with onnxruntime-windowsml. The bat picks the onnxruntime-gpu version for the card.
+slippi-ai[onnx-cuda] @ https://github.com/vladfi1/slippi-ai/archive/5ada33e90c6c87fe83a1fb2d1a8105a96fd7b05b.zip

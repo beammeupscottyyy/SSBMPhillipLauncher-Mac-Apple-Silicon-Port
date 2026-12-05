@@ -1,0 +1,3 @@
+# CPU-only fallback (the upstream launcher's setup), for PCs where the winml
+# extra won't install. Install one or the other: they conflict.
+slippi-ai[onnx,gui] @ https://github.com/vladfi1/slippi-ai/archive/5ada33e90c6c87fe83a1fb2d1a8105a96fd7b05b.zip

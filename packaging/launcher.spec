@@ -7,7 +7,7 @@
 # console), sharing one _internal folder. Based on slippi-ai's own
 # packaging/slippi_ai.spec.
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 ROOT = SPECPATH + '/..'
 
@@ -16,6 +16,26 @@ datas = (
     + [(f'{ROOT}/launcher/assets', 'assets')]
 )
 binaries = collect_dynamic_libs('onnxruntime')
+hiddenimports = ['slippi_ai.onnx_policies', 'slippi_ai.winml', 'speed']
+try:
+    import winui3  # noqa: F401  (the winml extra: GPU through Windows ML)
+except ImportError:
+    pass
+else:
+    # Imported inside slippi_ai.winml.initialize, plus the Windows App SDK
+    # bootstrap DLL next to them (as in slippi-ai's packaging/slippi_ai.spec).
+    hiddenimports += collect_submodules('winui3')
+    binaries += collect_dynamic_libs('winui3')
+# CUDA build (packaging/build.ps1 uses .venv-cuda when it exists): bundle the
+# NVIDIA CUDA/cuDNN DLLs from the nvidia-* pip packages, keeping their
+# site-packages layout (_internal/nvidia/...), where onnxruntime.preload_dlls looks.
+import glob, os
+import onnxruntime as _ort
+if 'CUDAExecutionProvider' in _ort.get_available_providers():
+    site = os.path.dirname(os.path.dirname(_ort.__file__))
+    for dll in glob.glob(os.path.join(site, 'nvidia', '**', '*.dll'), recursive=True):
+        binaries.append((dll, os.path.relpath(os.path.dirname(dll), site)))
+    print(f'CUDA build: {sum(1 for b in binaries if "nvidia" in b[1])} NVIDIA DLLs')
 # Imported lazily on the play path, and too large to bundle by accident.
 excludes = ['jax', 'jaxlib', 'tensorflow', 'tensorflow_probability', 'wandb',
             'pandas', 'IPython', 'matplotlib', 'tkinter']
@@ -34,7 +54,7 @@ for name, script, console in programs:
     a = Analysis(
         [f'{ROOT}/{script}'],
         pathex=[f'{ROOT}/launcher'],
-        hiddenimports=['slippi_ai.onnx_policies'],
+        hiddenimports=hiddenimports,
         binaries=binaries,
         datas=datas,
         excludes=excludes,

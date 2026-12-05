@@ -19,17 +19,24 @@ class PROCESS_POWER_THROTTLING_STATE(ctypes.Structure):
     _fields_ = [('Version', wt.ULONG), ('ControlMask', wt.ULONG), ('StateMask', wt.ULONG)]
 
 
-def unthrottle(pid: int) -> bool:
+def unthrottle(pid: int, throttling: bool = True, priority: bool = True) -> bool:
+    """throttling: turn off power throttling; priority: Above Normal priority.
+    Both are options in the fork, to test whether they change how the bot plays."""
+    if not (throttling or priority):
+        return False
     k32 = ctypes.WinDLL('kernel32', use_last_error=True)
     handle = k32.OpenProcess(PROCESS_SET_INFORMATION, False, pid)
     if not handle:
         return False
     try:
-        state = PROCESS_POWER_THROTTLING_STATE(
-            1, PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0)
-        ok = bool(k32.SetProcessInformation(handle, ProcessPowerThrottling, ctypes.byref(state),
-                                            ctypes.sizeof(state)))
-        k32.SetPriorityClass(handle, ABOVE_NORMAL_PRIORITY_CLASS)
+        ok = True
+        if throttling:
+            state = PROCESS_POWER_THROTTLING_STATE(
+                1, PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0)
+            ok = bool(k32.SetProcessInformation(handle, ProcessPowerThrottling, ctypes.byref(state),
+                                                ctypes.sizeof(state)))
+        if priority:
+            k32.SetPriorityClass(handle, ABOVE_NORMAL_PRIORITY_CLASS)
         return ok
     finally:
         k32.CloseHandle(handle)
