@@ -73,7 +73,7 @@ The plan must not try to replace Dolphin. If Slippi ships an arm64 Dolphin later
 **Phase 0-1 result (done):** `requirements-macos.txt` added; `common.py` has `IS_MAC`/`IS_WIN`, mac paths, `.app` Dolphin discovery, `dolphin_user_files()`.
 Verified on this Mac: Dolphin found (Stable `netplay`), account read. `user.json` on macOS is at
 `~/Library/Application Support/com.project-slippi.dolphin/<netplay|netplay-beta>/User/Slippi/user.json`; Stable here keeps it at `com.project-slippi.dolphin/Slippi/user.json` (both handled).
-Note: Slippi Launcher's ISO path (`~/Desktop/ssbmvanilla.iso`) does not exist on disk: put the ISO there or re-set it in Slippi Launcher before Phase 3.
+Note: the ISO is at `/Users/kg/Movies/ssbmvanilla.iso`; Slippi Launcher still points to a missing `~/Desktop` path, so set the ISO in this launcher's Settings (⚙, "Melee ISO") for Phase 3.
 
 ### Phase 2: process control (`app.py`, `unthrottle.py`)
 - [ ] New `launcher/platform_mac.py` (and keep Windows code in `platform_win.py`) exposing: `close_leftover_dolphins`, `close_slippi_dolphins`, `kill_tree(pid)`, `unthrottle(pid)`, `minimize_windows(pid)`, `restore_window(pid)`, `no_window_modifier`.
