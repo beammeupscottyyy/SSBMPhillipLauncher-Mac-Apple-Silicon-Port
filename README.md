@@ -1,5 +1,14 @@
 # SSBM Phillip Launcher (beammeupscottyyy fork), v1.1.1-xp1
 
+## macOS (Apple Silicon) build
+
+Needs an M-series Mac, macOS 12 or newer, Rosetta (Slippi Dolphin is Intel-only), Slippi Launcher set up with
+your Melee 1.02 ISO. Use the **Stable** Slippi Dolphin (the Beta/Mainline Dolphin crashes when a controller is set up).
+Build and install: `packaging/build_mac.sh --install` (uses `uv`), then open **SSBM Phillip Launcher** from Applications.
+First open of a build from elsewhere: right-click > Open. The bot runs on the CPU unless the speed test finds the
+Apple GPU (CoreML) faster. Data: `~/Library/Application Support/SSBMPhillipLauncher`. See `PORT_MACOS_PLAN.md`.
+
+
 A fork of [2gifts/SSBMPhillipLauncher](https://github.com/2gifts/SSBMPhillipLauncher): play
 [slippi-ai](https://github.com/vladfi1/slippi-ai)'s Phillip bots (by vladfi1) on your PC, or from a Wii
 over Slippi Direct. This fork runs the bots the way slippi-ai's own code does, adds NVIDIA CUDA

@@ -95,13 +95,16 @@ Bugs found and fixed: (1) `is_mainline` got the program path, not the folder (li
 **Open:** (a) **Mainline (Beta) Dolphin 4.0.0-mainline-beta.9 segfaults when libmelee configures a controller** (`ControllerEmu::NumericSetting::SaveToIni`); without a controller it runs. Use Stable until investigated, and warn in the UI/README. (b) Not yet tested: human controller feel, Direct mode, GUI Start button end to end, 60fps while covered, CoreML vs CPU, osascript permission prompt (Accessibility/Automation: `osascript` hide/show failed with "not allowed assistive access" in headless tests, so the launcher must treat it as optional).
 Debug aid: env `SSBM_CLEAN_PROFILE=1` makes `bot_runner.py` start from a clean Dolphin profile.
 ### Phase 4: packaging (`.app` + DMG)
-- [ ] `packaging/launcher_mac.spec` (copy `launcher.spec`): `BUNDLE(coll, name='SSBM Phillip Launcher.app', icon='launcher/assets/icon.icns', bundle_identifier='com.2gifts.ssbmphillip', info_plist={'NSHighResolutionCapable': True, 'LSMinimumSystemVersion': '12.0'})`; second program `phillip-bot` (console=True, no `.exe`); `collect_dynamic_libs('onnxruntime')`; keep excludes.
-- [ ] Make `.icns` from `icon.png` (`sips` + `iconutil`).
-- [ ] `packaging/build.sh`: venv → install requirements-macos → PyInstaller → ad-hoc `codesign --force --deep -s -` → `hdiutil create` DMG + SHA256. Target arm64 only (`target_arch='arm64'`).
-- [ ] Verify bundled bot path: `runner_command` must resolve `Contents/MacOS/phillip-bot` when `sys.frozen`; `ASSETS` via `sys._MEIPASS` (in `Contents/Frameworks` or `Resources`: test).
-- [ ] Unsigned-app note in README: right-click → Open, or `xattr -dr com.apple.quarantine "SSBM Phillip Launcher.app"`. Proper signing/notarization needs an Apple Developer ID ($99/yr): optional.
+- [x] `packaging/launcher_mac.spec` (copy `launcher.spec`): `BUNDLE(coll, name='SSBM Phillip Launcher.app', icon='launcher/assets/icon.icns', bundle_identifier='com.2gifts.ssbmphillip', info_plist={'NSHighResolutionCapable': True, 'LSMinimumSystemVersion': '12.0'})`; second program `phillip-bot` (console=True, no `.exe`); `collect_dynamic_libs('onnxruntime')`; keep excludes.
+- [x] Make `.icns` from `icon.png` (`sips` + `iconutil`).
+- [x] `packaging/build.sh`: venv → install requirements-macos → PyInstaller → ad-hoc `codesign --force --deep -s -` → `hdiutil create` DMG + SHA256. Target arm64 only (`target_arch='arm64'`).
+- [x] Verify bundled bot path: `runner_command` must resolve `Contents/MacOS/phillip-bot` when `sys.frozen`; `ASSETS` via `sys._MEIPASS` (in `Contents/Frameworks` or `Resources`: test).
+- [x] Unsigned-app note in README: right-click → Open, or `xattr -dr com.apple.quarantine "SSBM Phillip Launcher.app"`. Proper signing/notarization needs an Apple Developer ID ($99/yr): optional.
 - Done when: the DMG-installed app, on a clean user without the venv, completes Phase 3 *On this PC*.
 
+**Fork merge (done):** `beammeupscottyyy/SSBMPhillipLauncher` merged into `macos-port`: model selection fixes (selection/launch in step, Start/Stop race guard), "Bot plays"/"Bot plays as"/"You play" panels kept in step, own models folder, Match my play setup, speed test, catch-up, speed/guessed-frame trace. Windows/CUDA/GTX-only files removed (`.bat`, `.ps1`, `requirements-cuda.txt`).
+**Apple GPU:** CoreML is offered in the speed test and Settings > Runs on. Measured on this M3 Pro with the `gold` model: CoreML 10.8 ms/frame vs CPU 4 threads 4.5 ms: the automatic speed test picks the CPU (Accelerate/NEON), which is well inside the 16.7 ms frame. Dolphin itself renders on the GPU (Metal via MoltenVK). CoreML provider options (MLComputeUnits) can't be set: slippi-ai hashes provider entries.
+**Phase 4 result (done):** `packaging/launcher_mac.spec` + `packaging/build_mac.sh [--install]` build `dist/SSBM Phillip Launcher.app` (arm64, ad-hoc signed, ~293 MB, two programs in Contents/MacOS), installed at `/Applications/SSBM Phillip Launcher.app`. Packaged `phillip-bot` verified playing a full game vs a CPU on Stable Dolphin.
 ### Phase 5: docs, license, CI (small)
 - [ ] README: add macOS section (requirements: Apple Silicon, macOS 12+, Rosetta, Slippi Launcher, NTSC 1.02 ISO), paths, first-launch Gatekeeper steps, troubleshooting (Rosetta, "Required update available").
 - [ ] THIRD_PARTY/licenses: drop pywin32 for mac build; add any new libs.
