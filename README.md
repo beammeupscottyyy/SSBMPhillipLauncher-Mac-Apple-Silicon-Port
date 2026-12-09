@@ -1,3 +1,13 @@
+# SSBM Phillip Launcher: Mac Apple Silicon Port
+
+A native **Apple Silicon (arm64) macOS** port of the SSBM Phillip Launcher, which runs
+[slippi-ai](https://github.com/vladfi1/slippi-ai)'s Phillip bots (by vladfi1). It is built on
+[beammeupscottyyy's fork](https://github.com/beammeupscottyyy/SSBMPhillipLauncher) (own models, speed test, selection fixes)
+of [2gifts/SSBMPhillipLauncher](https://github.com/2gifts/SSBMPhillipLauncher). Unofficial: not affiliated with vladfi1,
+Project Slippi or Nintendo. MIT licence, see LICENSE and THIRD_PARTY.md.
+
+The sections below keep the fork's original README (v1.1.1-xp1, Windows instructions).
+
 # SSBM Phillip Launcher (beammeupscottyyy fork), v1.1.1-xp1
 
 ## macOS (Apple Silicon) build
