@@ -1,0 +1,5 @@
+# macOS (Apple Silicon) build: same bots as requirements.txt.
+# PySide6 is pinned to 6.9.3: newer wheels need macOS 14.4+ (6.12 fails to load on 14.1).
+slippi-ai[onnx,gui] @ git+https://github.com/vladfi1/slippi-ai@5ada33e90c6c87fe83a1fb2d1a8105a96fd7b05b
+pyside6-essentials==6.9.3
+shiboken6==6.9.3

@@ -1,7 +1,8 @@
 """Shared pieces of SSBM Phillip Launcher: where things live, settings, the
 bot's Slippi account, and Slippi Launcher's Dolphin and ISO.
 
-Everything the launcher keeps is in %LOCALAPPDATA%\\SSBMPhillipLauncher:
+Everything the launcher keeps is in %LOCALAPPDATA%\\SSBMPhillipLauncher
+(macOS: ~/Library/Application Support/SSBMPhillipLauncher):
 settings.json, the bot's account (bot-account.json, a copy of a Slippi
 user.json), and logs. Models are slippi-ai's own download cache
 (%LOCALAPPDATA%\\phillip\\models), shared with vladfi1's app.
@@ -19,13 +20,29 @@ FROZEN = getattr(sys, 'frozen', False)
 
 HERE = Path(__file__).resolve().parent
 ASSETS = (Path(sys._MEIPASS) / 'assets') if FROZEN else HERE / 'assets'  # noqa: SLF001
-DATA = Path(os.environ.get('SSBM_PHILLIP_DATA')  # (tests: a scratch folder)
-            or Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'SSBMPhillipLauncher')
+IS_WIN = sys.platform == 'win32'
+IS_MAC = sys.platform == 'darwin'
+_HOME = Path.home()
+_MAC_SUPPORT = _HOME / 'Library' / 'Application Support'
+
+if IS_MAC:  # macOS: ~/Library/Application Support/SSBMPhillipLauncher
+    _DEFAULT_DATA = _MAC_SUPPORT / 'SSBMPhillipLauncher'
+    _SLIPPI_LAUNCHER = _MAC_SUPPORT / 'Slippi Launcher'
+elif IS_WIN:
+    _DEFAULT_DATA = Path(os.environ.get('LOCALAPPDATA') or _HOME / 'AppData' / 'Local') / 'SSBMPhillipLauncher'
+    _SLIPPI_LAUNCHER = Path(os.environ.get('APPDATA', '')) / 'Slippi Launcher'
+else:
+    _DEFAULT_DATA = Path(os.environ.get('XDG_DATA_HOME') or _HOME / '.local' / 'share') / 'SSBMPhillipLauncher'
+    _SLIPPI_LAUNCHER = _HOME / '.config' / 'Slippi Launcher'
+
+DATA = Path(os.environ.get('SSBM_PHILLIP_DATA') or _DEFAULT_DATA)  # (tests: a scratch folder)
 SETTINGS_FILE = DATA / 'settings.json'
 BOT_ACCOUNT = DATA / 'bot-account.json'
 LOG_DIR = DATA / 'logs'
 
-SLIPPI_LAUNCHER = Path(os.environ.get('APPDATA', '')) / 'Slippi Launcher'
+SLIPPI_LAUNCHER = Path(os.environ.get('SSBM_SLIPPI_LAUNCHER') or _SLIPPI_LAUNCHER)  # (tests: a fake one)
+# macOS: Slippi Dolphin keeps its user folders here, apart from the launcher's.
+MAC_DOLPHIN_HOME = _MAC_SUPPORT / 'com.project-slippi.dolphin'
 # Slippi Launcher keeps its netplay Dolphin in 'netplay' (Stable, Ishiiruka:
 # "Slippi Dolphin.exe"), or 'netplay-beta' when its release channel is Beta
 # (Mainline: "Slippi_Dolphin.exe"). Once Mainline becomes Stable it moves to
@@ -34,6 +51,10 @@ SLIPPI_LAUNCHER = Path(os.environ.get('APPDATA', '')) / 'Slippi Launcher'
 ISHIIRUKA_EXE = 'Slippi Dolphin.exe'
 MAINLINE_EXE = 'Slippi_Dolphin.exe'
 DOLPHIN_EXES = (ISHIIRUKA_EXE, MAINLINE_EXE)
+# macOS: the same two programs are .app bundles, with the program inside.
+ISHIIRUKA_APP = 'Slippi Dolphin.app'
+MAINLINE_APP = 'Slippi_Dolphin.app'
+MAC_DOLPHINS = ((ISHIIRUKA_APP, 'Slippi Dolphin'), (MAINLINE_APP, 'Slippi_Dolphin'))
 
 DEFAULTS = {
     'mode': 'pc',               # 'pc': play the bot on this PC; 'direct': over Slippi Direct
@@ -87,9 +108,9 @@ def save_settings(settings: dict):
 
 
 def runner_command() -> list:
-    """The bot's process: phillip-bot.exe next to the app, or bot_runner.py."""
+    """The bot's process: phillip-bot(.exe) next to the app, or bot_runner.py."""
     if FROZEN:
-        return [str(Path(sys.executable).with_name('phillip-bot.exe'))]
+        return [str(Path(sys.executable).with_name('phillip-bot.exe' if IS_WIN else 'phillip-bot'))]
     python = Path(sys.executable)
     if python.name.lower() == 'pythonw.exe':  # the window has no console; the runner needs stdout
         python = python.with_name('python.exe')
@@ -118,9 +139,18 @@ def launcher_settings() -> dict:
 
 
 def dolphin_exe(folder):
-    """The Slippi Dolphin program in a folder, or None."""
+    """The Slippi Dolphin program in a folder, or None (on macOS, the program
+    inside the .app bundle)."""
+    if not folder:
+        return None
+    if IS_MAC:
+        for app, name in MAC_DOLPHINS:
+            path = Path(folder) / app / 'Contents' / 'MacOS' / name
+            if path.is_file():
+                return path
+        return None
     for name in DOLPHIN_EXES:
-        if folder and (Path(folder) / name).is_file():
+        if (Path(folder) / name).is_file():
             return Path(folder) / name
     return None
 
@@ -128,7 +158,24 @@ def dolphin_exe(folder):
 def is_mainline(folder) -> bool:
     """Whether a Dolphin folder holds Mainline (Beta) Slippi Dolphin."""
     exe = dolphin_exe(folder)
-    return exe is not None and exe.name == MAINLINE_EXE
+    return exe is not None and exe.name in (MAINLINE_EXE, MAC_DOLPHINS[1][1])
+
+
+def dolphin_user_files(folder) -> list:
+    """Where a Dolphin folder's logged-in Slippi account (user.json) may be,
+    most likely first. Windows: next to the program. macOS: Slippi Dolphin
+    keeps it under com.project-slippi.dolphin (Stable also in its own
+    Slippi folder there)."""
+    if not folder:
+        return []
+    folder = Path(folder)
+    if not IS_MAC:
+        return [folder / 'User' / 'Slippi' / 'user.json']
+    channel = folder.name  # 'netplay' or 'netplay-beta'
+    paths = [MAC_DOLPHIN_HOME / channel / 'User' / 'Slippi' / 'user.json']
+    if channel != 'netplay-beta':
+        paths.append(MAC_DOLPHIN_HOME / 'Slippi' / 'user.json')
+    return paths
 
 
 def dolphin_folder():
@@ -165,9 +212,9 @@ def launcher_account_file():
     """The user.json of the account Slippi Launcher on this PC is logged in
     to (in its current Dolphin's folder first), or None."""
     for folder in (dolphin_folder(), SLIPPI_LAUNCHER / 'netplay', SLIPPI_LAUNCHER / 'netplay-beta'):
-        path = folder and Path(folder) / 'User' / 'Slippi' / 'user.json'
-        if path and read_account(path):
-            return path
+        for path in dolphin_user_files(folder):
+            if read_account(path):
+                return path
     return None
 
 
@@ -196,7 +243,8 @@ def bot_pipes_taken() -> bool:
     """Whether another Slippi Dolphin is open. On Windows every Slippi Dolphin
     serves the controller pipes slippibot1-4 (one set for the whole
     PC), so while one is open, a new Dolphin can't and the bot's inputs would
-    go to the other one."""
+    go to the other one. (Elsewhere, e.g. macOS, libmelee's pipes are files in
+    the temporary profile, so Dolphins don't clash.)"""
     if os.name != 'nt':
         return False
     try:
