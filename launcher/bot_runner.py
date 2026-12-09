@@ -53,6 +53,30 @@ def interrupt_on_stop(dolphin):
         pass
 
 
+def _retry_slippi_connect(attempts=6):
+    """On macOS, Dolphin's Slippi server ignores the first ENet connection attempt
+    (found by testing: the 2nd succeeds, even to the same address), so libmelee's
+    single try fails. Try again with a fresh ENet host. This runs when the module
+    is imported, because libmelee's connection runs in a spawned worker process
+    (macOS "spawn") that imports this script again."""
+    import enet
+    from melee import slippstream
+    original = slippstream.SlippstreamWorker.connect
+
+    def connect(self):
+        for _ in range(attempts):
+            if original(self):
+                return True
+            self._host = enet.Host(None, 1, 0, 0)
+        return False
+
+    slippstream.SlippstreamWorker.connect = connect
+
+
+if sys.platform == 'darwin':
+    _retry_slippi_connect()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mode', choices=('pc', 'direct'), required=True)
@@ -86,8 +110,7 @@ def main():
     # libmelee tells Mainline (Beta) Slippi Dolphin from Ishiiruka by the
     # folder's name ('netplay-beta'); Mainline promoted to Stable lives in
     # 'netplay'. Tell them apart by the program in the folder instead.
-    melee.console._is_mainline = lambda path: common.is_mainline(  # noqa: SLF001
-        path if os.path.isdir(path) else os.path.dirname(path))
+    melee.console._is_mainline = common.is_mainline  # noqa: SLF001 (takes the folder or the program)
 
     eval_lib.disable_gpus()
     state = saving.load_state_from_disk(args.model_path)
@@ -115,7 +138,7 @@ def main():
         human_port = args.human_port
         bot_port = 2 if human_port == 1 else 1
         # Your controller and display settings, in a temporary copy.
-        config.copy_home_directory = True
+        config.copy_home_directory = not os.environ.get('SSBM_CLEAN_PROFILE')  # (debugging: start from a clean profile)
         config.fullscreen = None
         config.save_replays = None
         config.online_delay = 2

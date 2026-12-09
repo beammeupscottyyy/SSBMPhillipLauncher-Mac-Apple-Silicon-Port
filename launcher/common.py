@@ -156,7 +156,9 @@ def dolphin_exe(folder):
 
 
 def is_mainline(folder) -> bool:
-    """Whether a Dolphin folder holds Mainline (Beta) Slippi Dolphin."""
+    """Whether a Dolphin folder (or the Dolphin program itself) is Mainline (Beta) Slippi Dolphin."""
+    if folder and Path(folder).is_file():  # libmelee passes the program, deep inside the .app on macOS
+        return Path(folder).name in (MAINLINE_EXE, MAC_DOLPHINS[1][1])
     exe = dolphin_exe(folder)
     return exe is not None and exe.name in (MAINLINE_EXE, MAC_DOLPHINS[1][1])
 
