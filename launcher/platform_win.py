@@ -36,8 +36,8 @@ def kill_tree(pid: int):
                    creationflags=CREATE_NO_WINDOW)
 
 
-def unthrottle(pid: int) -> bool:
-    return _unthrottle.unthrottle(pid)
+def unthrottle(pid: int, throttling: bool = True, priority: bool = True) -> bool:
+    return _unthrottle.unthrottle(pid, throttling=throttling, priority=priority)
 
 
 def minimize_windows(pid: int):

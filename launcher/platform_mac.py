@@ -40,12 +40,14 @@ def kill_tree(pid: int):
         pass
 
 
-def unthrottle(pid: int) -> bool:
+def unthrottle(pid: int, throttling: bool = True, priority: bool = True) -> bool:
     """Keeps macOS from slowing a background Dolphin (App Nap, background QoS):
     takes it out of the background priority class and holds an idle-sleep
     assertion while it runs."""
-    r = _run(['taskpolicy', '-B', '-p', str(pid)])
+    r = _run(['taskpolicy', '-B', '-p', str(pid)]) if priority else None
     try:
+        if not throttling:
+            return bool(r and r.returncode == 0)
         subprocess.Popen(['caffeinate', '-i', '-w', str(pid)],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:

@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 APP_NAME = 'SSBM Phillip Launcher'
-VERSION = '1.1.0'
-REPO = 'https://github.com/2gifts/SSBMPhillipLauncher'
+VERSION = '1.1.1-xp1'
+REPO = 'https://github.com/beammeupscottyyy/SSBMPhillipLauncher'
+UPSTREAM = 'https://github.com/2gifts/SSBMPhillipLauncher'
 FROZEN = getattr(sys, 'frozen', False)
 
 HERE = Path(__file__).resolve().parent
@@ -68,6 +69,20 @@ DEFAULTS = {
     'model': '',
     'character': '',
     'you_play': '',
+    # Matching xpilot's setup (Settings > Advanced). The defaults are slippi-ai's own.
+    'local_models_dir': '',     # a folder of your own models, e.g. your slippi-ai setup's
+    'temperature': 1.0,         # sampling temperature (slippi-ai default)
+    'name_tag': '',             # play style name tag; empty: the model's own
+    'provider': '',             # onnxruntime provider; empty: slippi-ai's default (GPU if it can)
+    'dolphin_path': '',         # the bot's Dolphin folder; empty: Slippi Launcher's channel
+    'local_delay': -1,          # This PC: console delay; -1: min(2, model delay), like slippi-ai's app
+    'boost_priority': True,     # Dolphin at Above Normal priority
+    'unthrottle': True,         # Windows power throttling off for Dolphin
+    'threads': 0,               # onnxruntime CPU threads; 0: from the speed test (or onnxruntime's default)
+    'catch_up': True,           # hold the last input instead of slowing the game when an answer is late
+    'trace': False,             # write a per-frame trace for tools/compare_traces.py
+    'auto_pick': False,         # pick the bot trained against your character, each game
+    'show_more': False,         # list imitation bots and the low difficulty tiers
 }
 
 STAGES = {
@@ -115,6 +130,65 @@ def runner_command() -> list:
     if python.name.lower() == 'pythonw.exe':  # the window has no console; the runner needs stdout
         python = python.with_name('python.exe')
     return [str(python), '-u', str(HERE / 'bot_runner.py')]
+
+
+def bot_pythons() -> list:
+    """Pythons the bot can run in: this one, and .venv-cuda's (Install CUDA support.bat)."""
+    if FROZEN:  # phillip-bot.exe --speed runs speed.py
+        return [runner_command()[0]]
+    main = runner_command()[0]
+    out = [main]
+    cuda = HERE.parent / '.venv-cuda' / 'Scripts' / 'python.exe'
+    if cuda.exists():
+        out.append(str(cuda))
+    return out
+
+
+def run_speed_tool(python: str, *args, timeout=300) -> dict:
+    """Runs speed.py in its own process (a GPU driver crash can't close the window)."""
+    import subprocess
+    flags = 0x08000000 if sys.platform == 'win32' else 0
+    cmd = [python, '--speed', *args] if FROZEN else [python, '-u', str(HERE / 'speed.py'), *args]
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       timeout=timeout, creationflags=flags, cwd=str(DATA),
+                       env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+    for line in r.stdout.splitlines():
+        if line.startswith('@@'):
+            return json.loads(line[2:])
+    raise RuntimeError((r.stderr or r.stdout).strip()[-600:] or f'speed.py exited with {r.returncode}')
+
+
+def speed_choice(model_path: str, force=False) -> dict:
+    """The fastest way to run this model here, tested once per model file and setup:
+    {'provider', 'threads', 'python', 'median', 'p95', 'results'}. Cached in speed.json."""
+    st = os.stat(model_path)
+    pythons = bot_pythons()
+    # Same-size models share an architecture, so one test covers e.g. every 18-character level.
+    key = f'{st.st_size}|{"+".join(pythons)}'
+    cache_file = DATA / 'speed.json'
+    try:
+        cache = json.loads(cache_file.read_text(encoding='utf-8'))
+    except Exception:
+        cache = {}
+    if key in cache and not force:
+        return cache[key]
+    results, errors = [], []
+    # CUDA's Python first: when its GPU is fast, the others (~40 s each to test) can't beat it.
+    for py in sorted(pythons, key=lambda p: '.venv-cuda' not in p):
+        if any('error' not in r and r['provider'] != 'CPUExecutionProvider' and r['p95'] <= 8 for r in results):
+            break
+        try:
+            out = run_speed_tool(py, 'test', '--model', model_path)
+            results += [dict(r, python=py) for r in out['results']]
+        except Exception as e:
+            errors.append(f'{py}: {e}')
+    ok = sorted((r for r in results if 'error' not in r), key=lambda r: r['p95'] + r['median'])
+    if not ok:
+        raise RuntimeError('Speed test failed: ' + ' | '.join(errors))
+    choice = dict(ok[0], results=results, errors=errors)
+    cache[key] = choice
+    cache_file.write_text(json.dumps(cache, indent=1), encoding='utf-8')
+    return choice
 
 
 # ---- Melee and Dolphin ---------------------------------------------------------
@@ -180,12 +254,16 @@ def dolphin_user_files(folder) -> list:
     return paths
 
 
-def dolphin_folder():
-    """The netplay Dolphin Slippi Launcher plays with (its release channel's,
+def dolphin_folder(override: str = ''):
+    """override: a Dolphin folder chosen in Settings (used if it has Slippi Dolphin).
+
+    The netplay Dolphin Slippi Launcher plays with (its release channel's,
     so it's up to date), or None if it isn't installed.
 
     The bot runs this Dolphin, but always with a temporary profile, so the
     player's own Dolphin settings are never changed."""
+    if override and dolphin_exe(override):
+        return Path(override)
     data = launcher_settings()
     settings = data.get('settings') if isinstance(data.get('settings'), dict) else {}
     beta = bool(settings.get('useNetplayBeta'))
@@ -262,3 +340,12 @@ def normalize_code(code: str) -> str:
 def valid_code(code: str) -> bool:
     import re
     return bool(re.fullmatch(r'[A-Z0-9]{1,7}#\d{1,4}', normalize_code(code)))
+
+
+def sha256_file(path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()

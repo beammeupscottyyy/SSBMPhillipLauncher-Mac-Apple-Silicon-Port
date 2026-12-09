@@ -4,7 +4,8 @@ bot_runner.py. Implemented by platform_win.py and platform_mac.py:
   close_leftover_dolphins()  close bot Dolphins a crash left running
   close_slippi_dolphins()    close every Slippi Dolphin
   kill_tree(pid)             kill a process and its children
-  unthrottle(pid)            keep the OS from slowing a background Dolphin
+  unthrottle(pid, throttling=True, priority=True)
+                             keep the OS from slowing a background Dolphin
   minimize_windows(pid)      minimize / hide a process's windows
   restore_window(pid)        show a process's windows, in front
   hide_console(qprocess)     no console window for the bot
