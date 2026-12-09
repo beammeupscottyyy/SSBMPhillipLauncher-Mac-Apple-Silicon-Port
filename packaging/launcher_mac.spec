@@ -67,6 +67,8 @@ app = BUNDLE(
         'CFBundleName': 'SSBM Phillip Launcher',
         'CFBundleDisplayName': 'SSBM Phillip Launcher',
         'NSHighResolutionCapable': True,
+        'LSBackgroundOnly': False,  # PyInstaller's default makes a windowed app invisible: no Dock icon, no window
+        'LSUIElement': False,
         'LSMinimumSystemVersion': '12.0',
         'LSApplicationCategoryType': 'public.app-category.games',
         'NSAppleEventsUsageDescription': 'Lets the launcher hide and show the bot\'s Dolphin window.',
