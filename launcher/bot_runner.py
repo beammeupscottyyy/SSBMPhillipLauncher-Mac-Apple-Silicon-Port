@@ -81,7 +81,7 @@ def main():
     from slippi_ai import eval_lib, saving, session
 
     import common
-    import unthrottle
+    import osplatform
 
     # libmelee tells Mainline (Beta) Slippi Dolphin from Ishiiruka by the
     # folder's name ('netplay-beta'); Mainline promoted to Stable lives in
@@ -132,10 +132,10 @@ def main():
     try:
         process = getattr(dolphin.console, '_process', None)
         if process is not None:
-            unthrottle.unthrottle(process.pid)
+            osplatform.unthrottle(process.pid)
             emit('dolphin', pid=process.pid)
             if direct and args.minimize:
-                threading.Timer(4.0, unthrottle.minimize_windows, args=(process.pid,)).start()
+                threading.Timer(4.0, osplatform.minimize_windows, args=(process.pid,)).start()
 
         agent = eval_lib.build_agent(
             controller=dolphin.controllers[bot_port],

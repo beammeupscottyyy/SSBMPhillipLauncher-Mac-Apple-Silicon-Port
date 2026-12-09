@@ -3,16 +3,13 @@ vladfi1) and play it, on this PC or over Slippi Direct (from a Wii running
 SlippWii, or another PC).
 
 The window downloads the models and runs the bot in its own process
-(bot_runner.py, or phillip-bot.exe in the installed app), which reports what
+(bot_runner.py, or phillip-bot(.exe) in the installed app), which reports what
 it is doing as JSON lines on stdout.
 """
-import ctypes
-import ctypes.wintypes as wt
 import datetime
 import json
 import os
 import re
-import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -21,18 +18,36 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import osplatform  # noqa: E402
 
 from slippi_ai import models as model_index  # noqa: E402
 
 ACCENT = '#8b5cf6'
+if common.IS_MAC:
+    FONTS = {'ui_font': '".AppleSystemUIFont", "Helvetica Neue", sans-serif', 'mono_font': 'Menlo, monospace',
+             'base_pt': '10.5'}
+    PT_SCALE = 1.25  # Qt on macOS draws text at 72 dpi, so the same pt size looks smaller than on Windows
+else:
+    FONTS = {'ui_font': '"Segoe UI Variable Text", "Segoe UI", sans-serif', 'mono_font': '"Cascadia Mono", Consolas, monospace',
+             'base_pt': '10.5'}
+    PT_SCALE = 1.0
+
+MONO_HTML = FONTS['mono_font'].replace('"', '')  # for style="..." attributes
+
+
+def scale_pt(css: str) -> str:
+    """Scales every 'NNpt' size in a stylesheet or HTML snippet for this OS."""
+    if PT_SCALE == 1.0:
+        return css
+    return re.sub(r'(\d+(?:\.\d+)?)pt', lambda m: f'{float(m.group(1)) * PT_SCALE:.1f}pt', css)
 STYLE = """
-* { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 10.5pt; color: #e7e9ee; }
+* { font-family: %(ui_font)s; font-size: %(base_pt)spt; color: #e7e9ee; }
 QMainWindow, QDialog { background: #0e1015; }
 QWidget#panel { background: #151821; border: 1px solid #232836; border-radius: 14px; }
 QLabel#title { font-size: 20pt; font-weight: 700; }
 QLabel#subtitle, QLabel.muted, QLabel#muted { color: #9aa1b1; }
 QLabel#h2 { font-size: 15pt; font-weight: 650; }
-QLabel#code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 26pt; font-weight: 700; color: #ffffff; }
+QLabel#code { font-family: %(mono_font)s; font-size: 26pt; font-weight: 700; color: #ffffff; }
 QLabel#warn { background: #33290f; border: 1px solid #7a5d16; border-radius: 10px; padding: 10px; color: #ffe7a8; }
 QLabel#info { background: #171c2a; border: 1px solid #262d40; border-radius: 10px; padding: 10px; color: #c9cfdb; }
 QPushButton#seg { background: #1b1f2a; border: 1px solid #2a3040; border-radius: 10px; padding: 10px 8px; color: #b9bfcc; }
@@ -64,12 +79,13 @@ QPushButton#icon { background: transparent; border: none; font-size: 15pt; paddi
 QPushButton#icon:hover { background: #1e2230; }
 QProgressBar { background: #1b1f2a; border: none; border-radius: 6px; height: 10px; text-align: center; font-size: 8pt; }
 QProgressBar::chunk { background: %(accent)s; border-radius: 6px; }
-QPlainTextEdit { background: #0b0d12; border: 1px solid #232836; border-radius: 10px; font-family: Consolas, monospace; font-size: 9pt; color: #aeb4c2; }
+QPlainTextEdit { background: #0b0d12; border: 1px solid #232836; border-radius: 10px; font-family: %(mono_font)s; font-size: 9pt; color: #aeb4c2; }
 QCheckBox { spacing: 8px; }
 QScrollBar:vertical { background: transparent; width: 10px; }
 QScrollBar::handle:vertical { background: #2a3040; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0px; }
-""" % {'accent': ACCENT}
+""" % {'accent': ACCENT, **FONTS}
+STYLE = scale_pt(STYLE)
 
 VERSION_RE = re.compile(r'[_-]v(\d+)(?:\.(\d+))?$')
 
@@ -211,29 +227,6 @@ def download_all(worker, infos):
                 break
             failed.append(info.name)
     return done, failed
-
-
-def close_leftover_dolphins():
-    """Closes bot Dolphins left running (by a crash or a killed launcher):
-    the bot's controller pipe names are shared, so a leftover one would take
-    the new bot's inputs. Only Dolphins libmelee started (with a temporary
-    libmelee_ profile) are touched, never the player's own."""
-    ps = ("Get-CimInstance Win32_Process -Filter \"name='Slippi Dolphin.exe' or name='Slippi_Dolphin.exe'\" | "
-          "Where-Object { $_.CommandLine -match 'libmelee_' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
-    try:
-        subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=20,
-                       creationflags=0x08000000)
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-
-def close_slippi_dolphins():
-    """Closes every Slippi Dolphin (the player said yes)."""
-    try:
-        subprocess.run(['taskkill', '/F', '/IM', 'Slippi Dolphin.exe', '/IM', 'Slippi_Dolphin.exe'],
-                       capture_output=True, timeout=20, creationflags=0x08000000)
-    except (OSError, subprocess.SubprocessError):
-        pass
 
 
 # ---- widgets ------------------------------------------------------------------------
@@ -818,8 +811,8 @@ class Main(QtWidgets.QMainWindow):
                 head = QtWidgets.QListWidgetItem()
                 head.setFlags(QtCore.Qt.NoItemFlags)
                 label = QtWidgets.QLabel(section.upper())
-                label.setStyleSheet('color:#7c8293; font-size:8.5pt; font-weight:700; letter-spacing:1px;'
-                                    'padding: 10px 4px 2px 4px;')
+                label.setStyleSheet(scale_pt('color:#7c8293; font-size:8.5pt; font-weight:700; letter-spacing:1px;'
+                                    'padding: 10px 4px 2px 4px;'))
                 head.setSizeHint(label.sizeHint())
                 self.list.addItem(head)
                 self.list.setItemWidget(head, label)
@@ -1007,7 +1000,7 @@ class Main(QtWidgets.QMainWindow):
                     f"The bot's account is {acct[1]}, the code you play with. The bot needs its own account: "
                     "click Change next to Bot's account.")
                 return
-        close_leftover_dolphins()
+        osplatform.close_leftover_dolphins()
         if not self.free_dolphin():
             return
         self.games = 0
@@ -1069,10 +1062,7 @@ class Main(QtWidgets.QMainWindow):
             args += ['--human-port', str(self.port_combo.currentData())]
         p = QtCore.QProcess(self)
         p.setWorkingDirectory(str(common.DATA))
-        if hasattr(p, 'setCreateProcessArgumentsModifier'):  # no console window for the bot
-            def no_window(a):
-                a.flags |= 0x08000000  # CREATE_NO_WINDOW
-            p.setCreateProcessArgumentsModifier(no_window)
+        osplatform.hide_console(p)  # no console window for the bot (Windows)
         env = QtCore.QProcessEnvironment.systemEnvironment()
         env.insert('PYTHONUNBUFFERED', '1')
         env.insert('PYTHONIOENCODING', 'utf-8')
@@ -1124,16 +1114,16 @@ class Main(QtWidgets.QMainWindow):
                 if self.mode == 'direct':
                     code = getattr(self, 'bot_code', '?')
                     self.ready.setText(
-                        f'<div style="font-size:12pt;color:#8ff0b0"><b>Ready!</b></div>'
+                        f'<div style="font-size:{12 * PT_SCALE:.0f}pt;color:#8ff0b0"><b>Ready!</b></div>'
                         f'<div style="color:#c9cfdb;margin-top:4px">On your Wii (SlippWii) or other PC: '
                         f'<b>Online Play → Direct</b>, then enter</div>'
-                        f'<div style="font-family:Cascadia Mono,Consolas;font-size:26pt;font-weight:700;color:white;'
+                        f'<div style="font-family:{MONO_HTML};font-size:{26 * PT_SCALE:.0f}pt;font-weight:700;color:white;'
                         f'margin:6px 0">{code}</div>'
                         f'<div style="color:#9aa1b1">The bot is searching for {self.code_edit.text().strip().upper()}.</div>')
                 else:
                     port = self.port_combo.currentData()
                     self.ready.setText(
-                        f'<div style="font-size:12pt;color:#8ff0b0"><b>Ready!</b></div>'
+                        f'<div style="font-size:{12 * PT_SCALE:.0f}pt;color:#8ff0b0"><b>Ready!</b></div>'
                         f'<div style="color:#c9cfdb;margin-top:4px">In Dolphin, with your controller (port {port}): '
                         f'pick your character, press Start, and pick the stage. The bot picks its own '
                         f'character.</div>'
@@ -1189,8 +1179,7 @@ class Main(QtWidgets.QMainWindow):
         if self.process is not None:
             self.process.kill()
         if self.dolphin_pid:
-            subprocess.run(['taskkill', '/F', '/T', '/PID', str(self.dolphin_pid)], capture_output=True,
-                           creationflags=0x08000000)
+            osplatform.kill_tree(self.dolphin_pid)
 
     def process_finished(self, *_):
         if self.process is not None and not self.banner.isVisible() and self.process.exitCode() not in (0,):
@@ -1237,7 +1226,7 @@ class Main(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel, QtWidgets.QMessageBox.Yes)
         if answer != QtWidgets.QMessageBox.Yes:
             return False
-        close_slippi_dolphins()
+        osplatform.close_slippi_dolphins()
         for _ in range(40):  # its pipes go with it
             if not common.bot_pipes_taken():
                 return True
@@ -1255,19 +1244,7 @@ class Main(QtWidgets.QMainWindow):
     def restore_dolphin(self):
         if not self.dolphin_pid:
             return
-        user32 = ctypes.WinDLL('user32')
-        pid = self.dolphin_pid
-
-        @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-        def cb(hwnd, _):
-            owner = wt.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-            if owner.value == pid and user32.IsWindowVisible(hwnd):
-                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-                user32.SetForegroundWindow(hwnd)
-            return True
-
-        user32.EnumWindows(cb, 0)
+        osplatform.restore_window(self.dolphin_pid)
 
     def closeEvent(self, event):
         common.save_settings(self.settings)
@@ -1282,11 +1259,7 @@ class Main(QtWidgets.QMainWindow):
 
 
 def main():
-    try:  # its own taskbar icon; the mutex tells the installer the app is open
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('SSBMPhillipLauncher')
-        main.mutex = ctypes.windll.kernel32.CreateMutexW(None, False, 'SSBMPhillipLauncher')
-    except Exception:
-        pass
+    osplatform.init_app()  # taskbar icon and installer mutex (Windows)
     app = QtWidgets.QApplication(sys.argv)
     app.setStyle('Fusion')
     app.setStyleSheet(STYLE)

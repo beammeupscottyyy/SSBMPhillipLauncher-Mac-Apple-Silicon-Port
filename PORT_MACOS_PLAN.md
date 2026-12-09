@@ -76,10 +76,12 @@ Verified on this Mac: Dolphin found (Stable `netplay`), account read. `user.json
 Note: the ISO is at `/Users/kg/Movies/ssbmvanilla.iso`; Slippi Launcher still points to a missing `~/Desktop` path, so set the ISO in this launcher's Settings (⚙, "Melee ISO") for Phase 3.
 
 ### Phase 2: process control (`app.py`, `unthrottle.py`)
-- [ ] New `launcher/platform_mac.py` (and keep Windows code in `platform_win.py`) exposing: `close_leftover_dolphins`, `close_slippi_dolphins`, `kill_tree(pid)`, `unthrottle(pid)`, `minimize_windows(pid)`, `restore_window(pid)`, `no_window_modifier`.
-- [ ] `app.py` and `bot_runner.py` call that interface only; no direct ctypes/taskkill left.
-- [ ] Qt fonts + stylesheet pass for macOS; high-DPI check (Retina).
+- [x] New `launcher/platform_mac.py` + `platform_win.py`, via the `launcher/osplatform.py` dispatcher (not `platform.py`: it would shadow the stdlib) exposing: `close_leftover_dolphins`, `close_slippi_dolphins`, `kill_tree(pid)`, `unthrottle(pid)`, `minimize_windows(pid)`, `restore_window(pid)`, `no_window_modifier`.
+- [x] `app.py` and `bot_runner.py` call that interface only; no direct ctypes/taskkill left.
+- [x] Qt fonts + stylesheet pass for macOS; high-DPI check (Retina).
 - Done when: no `ctypes.WinDLL`/`taskkill`/`powershell` reachable on darwin (`grep`), Start/Stop leaves no Dolphin running (`pgrep -il dolphin`).
+
+**Phase 2 result (done):** `app.py`/`bot_runner.py` call only `osplatform.*`; no ctypes/taskkill/powershell left in them. macOS: `pkill -f` for Dolphins (bot-only pattern `libmelee_`), `psutil` kill tree, `taskpolicy -B -p` + `caffeinate -i -w` as unthrottle, `osascript` System Events for hide/show. Fonts: system UI font + Menlo; all `pt` sizes scaled 1.25x on macOS. Verified offscreen: window renders, Dolphin + ISO detected, kill_tree/unthrottle work. Windows path moved unchanged (untested here). Unverified until Phase 3: osascript permission prompt, whether unthrottle actually keeps a covered Dolphin at 60fps.
 
 ### Phase 3: run it for real (no packaging yet)
 - [ ] `On this PC` mode: `cd launcher && python app.py`; pick Bronze, Fox; confirm Dolphin opens at character screen, controller on your port works, bot plays. Check the temp-profile copy (`copy_home_directory`) finds the mac Dolphin User dir.
